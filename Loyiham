@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ko'p tilli Nutq Sintezi (Frontend)</title>
+  <style>
+    :root {
+      --primary: #007bff;
+      --secondary: #6c757d;
+      --warning: #ffc107;
+      --error: #dc3545;
+      --bg: #f4f7f6;
+      --text: #343a40;
+      --border: #ced4da;
+      --shadow: rgba(0, 0, 0, 0.08);
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 0;
+    }
+
+    .container {
+      width: 95%;
+      max-width: 600px;
+      background: #fff;
+      padding: 35px;
+      border-radius: 16px;
+      box-shadow: 0 15px 35px var(--shadow);
+    }
+
+    h1 {
+      color: var(--primary);
+      text-align: center;
+      margin-bottom: 30px;
+      font-weight: 700;
+    }
+
+    label {
+      display: block;
+      margin-top: 15px;
+      font-weight: 600;
+    }
+
+    textarea, select {
+      width: 100%;
+      padding: 15px;
+      margin-top: 8px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 1.1rem;
+      transition: border-color 0.3s;
+    }
+
+    textarea:focus, select:focus {
+      border-color: var(--primary);
+      outline: none;
+    }
+
+    button {
+      width: 100%;
+      padding: 15px;
+      background: var(--primary);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 700;
+      transition: background-color 0.3s, transform 0.1s;
+    }
+
+    button:hover { background: #0056b3; }
+    button:active { transform: scale(0.98); }
+    button:disabled { background: var(--secondary); opacity: 0.7; }
+
+    .status-output {
+      margin-top: 25px;
+      padding: 15px;
+      border-radius: 8px;
+      border-left: 5px solid var(--primary);
+      background: #e6f0ff;
+      min-height: 40px;
+      font-weight: 500;
+      transition: background 0.3s;
+    }
+
+    .status-output.error { background: #f8d7da; border-left-color: var(--error); color: #721c24; }
+    .status-output.note { background: #fff3cd; border-left-color: var(--warning); color: #856404; }
+
+    .note {
+      margin-top: 25px;
+      padding: 15px;
+      background: #fff3cd;
+      border-left: 5px solid var(--warning);
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Ko'p Tilli Nutq Sintezi</h1>
+
+    <label for="languageSelect">Tilni tanlang:</label>
+    <select id="languageSelect">
+      <option value="uz-UZ" selected data-text="Assalomu alaykum. Men O'zbek tilida gapiraman.">O'zbek (Uzbek)</option>
+      <option value="ru-RU" data-text="Здравствуйте. Я говорю по-русски.">Ruscha (Russian)</option>
+      <option value="en-US" data-text="Hello. I speak English.">Inglizcha (English)</option>
+    </select>
+
+    <label for="ttsTextarea">Matnni kiriting:</label>
+    <textarea id="ttsTextarea" placeholder="Matnni shu yerga yozing..." rows="5"></textarea>
+
+    <button id="speakButton">Gapirishni boshlash</button>
+
+    <div id="statusOutput" class="status-output" role="status" aria-live="polite">Tizim tayyor.</div>
+
+    <div class="note">
+      ⚠️ **MUHIM ESLATMA:** Ovoz sifati brauzer va tizimingizga bog'liq. O'zbekcha talaffuz sifati past bo'lishi mumkin.
+    </div>
+  </div>
+
+  <script type="module">
+    const synth = window.speechSynthesis;
+    const status = document.getElementById('statusOutput');
+    const textarea = document.getElementById('ttsTextarea');
+    const langSelect = document.getElementById('languageSelect');
+    const speakBtn = document.getElementById('speakButton');
+    let voices = [];
+
+    const updateStatus = (msg, type = '') => {
+      status.textContent = msg;
+      status.className = 'status-output' + (type ? ' ' + type : '');
+    };
+
+    const loadVoices = async () => {
+      return new Promise(resolve => {
+        const load = () => {
+          voices = synth.getVoices();
+          if (voices.length) resolve(voices);
+        };
+        synth.onvoiceschanged = load;
+        setTimeout(load, 500);
+      });
+    };
+
+    const getVoice = lang => voices.find(v => v.lang.startsWith(lang));
+
+    const speak = (text, lang) => {
+      if (!text) return updateStatus('⚠️ Matn kiriting.', 'note');
+      if (!('speechSynthesis' in window))
+        return updateStatus('❌ Brauzer TTS-ni qo‘llamaydi.', 'error');
+
+      synth.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      const voice = getVoice(lang);
+      utter.voice = voice || null;
+      utter.lang = lang;
+      utter.rate = 1;
+      utter.pitch = 1;
+
+      utter.onstart = () => {
+        speakBtn.disabled = true;
+        updateStatus(`🔊 Gapirilmoqda... (${voice ? voice.name : 'standart ovoz'})`);
+      };
+      utter.onend = () => {
+        speakBtn.disabled = false;
+        updateStatus('✅ Gapirish yakunlandi.');
+      };
+      utter.onerror = e => {
+        speakBtn.disabled = false;
+        updateStatus(`❌ Xato: ${e.error}`, 'error');
+      };
+
+      synth.speak(utter);
+    };
+
+    langSelect.addEventListener('change', () => {
+      const selected = langSelect.selectedOptions[0];
+      textarea.value = selected.dataset.text;
+    });
+
+    speakBtn.addEventListener('click', () => speak(textarea.value.trim(), langSelect.value));
+
+    window.addEventListener('load', async () => {
+      await loadVoices();
+      textarea.value = langSelect.selectedOptions[0].dataset.text;
+      updateStatus('✅ Ovozlar yuklandi. Tizim tayyor.');
+    });
+  </script>
+</body>
+</html>
